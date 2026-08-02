@@ -17,6 +17,14 @@ interface Facture {
   avertissements?: string[];
 }
 
+// Un champ est considéré "manquant" s'il est undefined, null, vide, ou NaN
+function estManquant(valeur: unknown): boolean {
+  if (valeur === undefined || valeur === null) return true;
+  if (typeof valeur === 'string') return valeur.trim() === '';
+  if (typeof valeur === 'number') return Number.isNaN(valeur);
+  return false;
+}
+
 function App() {
   const [facture, setFacture] = useState<Facture | null>(null);
   const [nomFichier, setNomFichier] = useState<string>('');
@@ -88,6 +96,33 @@ function App() {
   const lignes = facture?.lignes_produits ?? [];
   const avertissements = facture?.avertissements ?? [];
 
+  // Nombre total de champs à vérifier (infos générales + lignes + montants)
+  // -> utilisé pour donner un statut global immédiatement lisible
+  const champsManquantsInfos = estCharge
+    ? [facture?.nom_fournisseur, facture?.date, facture?.numero_facture].filter(
+        estManquant
+      ).length
+    : 0;
+
+  const champsManquantsLignes = lignes.reduce((total, ligne) => {
+    return (
+      total +
+      [ligne.designation, ligne.quantite, ligne.prix_unitaire].filter(
+        estManquant
+      ).length
+    );
+  }, 0);
+
+  const champsManquantsMontants = estCharge
+    ? [facture?.total_HT, facture?.total_TTC].filter(estManquant).length
+    : 0;
+
+  const totalChampsManquants =
+    champsManquantsInfos + champsManquantsLignes + champsManquantsMontants;
+
+  const documentFiable =
+    estCharge && totalChampsManquants === 0 && avertissements.length === 0;
+
   return (
     <div style={styles.page}>
       <div style={styles.shell}>
@@ -121,8 +156,38 @@ function App() {
           <span style={styles.texteSource}>
             <strong>Document source :</strong>{' '}
             {estCharge ? nomFichier : 'Aucun document chargé'}
+            {estCharge && facture?.numero_facture && (
+              <> · Facture n° {facture.numero_facture}</>
+            )}
           </span>
         </div>
+
+        {/* Bandeau statut global — visible en 5 secondes */}
+        {estCharge && (
+          <div
+            style={{
+              ...styles.bandeauStatutGlobal,
+              background: documentFiable ? '#f3faf7' : '#fff8e6',
+              borderColor: documentFiable ? '#bfe0bf' : '#f0d48a',
+              color: documentFiable ? '#1f6f54' : '#8a6a1a',
+            }}
+          >
+            {documentFiable ? (
+              <>✅ Document complet — aucune vérification requise</>
+            ) : (
+              <>
+                🟡 {totalChampsManquants} champ
+                {totalChampsManquants > 1 ? 's' : ''} manquant
+                {totalChampsManquants > 1 ? 's' : ''}
+                {avertissements.length > 0 &&
+                  ` et ${avertissements.length} avertissement${
+                    avertissements.length > 1 ? 's' : ''
+                  }`}{' '}
+                — vérification humaine nécessaire avant validation
+              </>
+            )}
+          </div>
+        )}
 
         {erreurImport && (
           <div style={styles.bandeauErreur}>⚠ {erreurImport}</div>
@@ -130,7 +195,12 @@ function App() {
 
         {/* Informations générales */}
         <section style={styles.section}>
-          <h2 style={styles.titreSection}>📄 Informations facture</h2>
+          <div style={styles.enTeteSection}>
+            <h2 style={styles.titreSection}>📄 Informations facture</h2>
+            {estCharge && (
+              <span style={styles.tagSource}>📎 source : {nomFichier}</span>
+            )}
+          </div>
 
           <div style={styles.grilleChamps}>
             <Champ
@@ -156,7 +226,19 @@ function App() {
 
         {/* Produits */}
         <section style={styles.section}>
-          <h2 style={styles.titreSection}>🧾 Prestations extraites</h2>
+          <div style={styles.enTeteSection}>
+            <h2 style={styles.titreSection}>🧾 Prestations extraites</h2>
+            {estCharge && (
+              <span style={styles.tagSource}>📎 source : {nomFichier}</span>
+            )}
+          </div>
+
+          {estCharge && lignes.length > 0 && (
+            <p style={styles.legende}>
+              <span style={styles.pastilleLegende} /> fond jauni = donnée non
+              détectée par l'extraction, à vérifier manuellement
+            </p>
+          )}
 
           <table style={styles.tableau}>
             <thead>
@@ -175,44 +257,84 @@ function App() {
 
             <tbody>
               {estCharge && lignes.length > 0 ? (
-                lignes.map((ligne, index) => (
-                  <tr key={index}>
-                    <td style={{ ...styles.cellule, textAlign: 'center' }}>
-                      <input
-                        type="text"
-                        value={ligne.designation ?? ''}
-                        onChange={(e) =>
-                          modifierLigne(index, 'designation', e.target.value)
-                        }
-                        placeholder="Non renseignée"
-                        style={{ ...styles.inputCellule, textAlign: 'center' }}
-                      />
-                    </td>
-                    <td style={{ ...styles.cellule, textAlign: 'right' }}>
-                      <input
-                        type="number"
-                        value={ligne.quantite ?? ''}
-                        onChange={(e) =>
-                          modifierLigne(index, 'quantite', e.target.value)
-                        }
-                        placeholder="—"
-                        style={{ ...styles.inputCellule, textAlign: 'right' }}
-                      />
-                    </td>
-                    <td style={{ ...styles.cellule, textAlign: 'right' }}>
-                      <input
-                        type="number"
-                        step="0.01"
-                        value={ligne.prix_unitaire ?? ''}
-                        onChange={(e) =>
-                          modifierLigne(index, 'prix_unitaire', e.target.value)
-                        }
-                        placeholder="—"
-                        style={{ ...styles.inputCellule, textAlign: 'right' }}
-                      />
-                    </td>
-                  </tr>
-                ))
+                lignes.map((ligne, index) => {
+                  const designationManquante = estManquant(ligne.designation);
+                  const quantiteManquante = estManquant(ligne.quantite);
+                  const prixManquant = estManquant(ligne.prix_unitaire);
+
+                  return (
+                    <tr key={index}>
+                      <td style={{ ...styles.cellule, textAlign: 'center' }}>
+                        <input
+                          type="text"
+                          value={ligne.designation ?? ''}
+                          onChange={(e) =>
+                            modifierLigne(index, 'designation', e.target.value)
+                          }
+                          placeholder="⚠ Non détectée"
+                          style={{
+                            ...styles.inputCellule,
+                            textAlign: 'center',
+                            background: designationManquante
+                              ? '#fff8e6'
+                              : 'transparent',
+                            color: designationManquante
+                              ? '#8a6a1a'
+                              : '#1c2320',
+                            border: designationManquante
+                              ? '1px solid #f0d48a'
+                              : '1px solid transparent',
+                          }}
+                        />
+                      </td>
+                      <td style={{ ...styles.cellule, textAlign: 'right' }}>
+                        <input
+                          type="number"
+                          value={ligne.quantite ?? ''}
+                          onChange={(e) =>
+                            modifierLigne(index, 'quantite', e.target.value)
+                          }
+                          placeholder="⚠ Manquante"
+                          style={{
+                            ...styles.inputCellule,
+                            textAlign: 'right',
+                            background: quantiteManquante
+                              ? '#fff8e6'
+                              : 'transparent',
+                            color: quantiteManquante ? '#8a6a1a' : '#1c2320',
+                            border: quantiteManquante
+                              ? '1px solid #f0d48a'
+                              : '1px solid transparent',
+                          }}
+                        />
+                      </td>
+                      <td style={{ ...styles.cellule, textAlign: 'right' }}>
+                        <input
+                          type="number"
+                          step="0.01"
+                          value={ligne.prix_unitaire ?? ''}
+                          onChange={(e) =>
+                            modifierLigne(
+                              index,
+                              'prix_unitaire',
+                              e.target.value
+                            )
+                          }
+                          placeholder="⚠ Manquant"
+                          style={{
+                            ...styles.inputCellule,
+                            textAlign: 'right',
+                            background: prixManquant ? '#fff8e6' : 'transparent',
+                            color: prixManquant ? '#8a6a1a' : '#1c2320',
+                            border: prixManquant
+                              ? '1px solid #f0d48a'
+                              : '1px solid transparent',
+                          }}
+                        />
+                      </td>
+                    </tr>
+                  );
+                })
               ) : (
                 <tr>
                   <td style={styles.celluleVide} colSpan={3}>
@@ -228,7 +350,12 @@ function App() {
 
         {/* Totaux */}
         <section style={styles.section}>
-          <h2 style={styles.titreSection}>💰 Montants</h2>
+          <div style={styles.enTeteSection}>
+            <h2 style={styles.titreSection}>💰 Montants</h2>
+            {estCharge && (
+              <span style={styles.tagSource}>📎 source : {nomFichier}</span>
+            )}
+          </div>
 
           <div style={styles.grilleMontants}>
             <BlocMontant
@@ -274,6 +401,25 @@ function App() {
             </p>
           )}
         </section>
+
+        {/* Validation */}
+        <div style={styles.zoneValidation}>
+          <span style={styles.texteValidationInfo}>
+            {estCharge
+              ? documentFiable
+                ? 'Ce document peut être validé.'
+                : 'Corrigez ou vérifiez les champs signalés avant validation.'
+              : 'Importez un document pour activer la validation.'}
+          </span>
+          <button
+            type="button"
+            disabled
+            title="Fonctionnalité de validation à venir — bouton illustratif, non fonctionnel"
+            style={styles.boutonValider}
+          >
+            ✅ Valider la facture
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -290,7 +436,7 @@ function Champ({
   onChange?: (valeur: string) => void;
   disabled?: boolean;
 }) {
-  const estManquant = !valeur;
+  const manquant = estManquant(valeur);
   return (
     <div style={styles.champ}>
       <span style={styles.labelChamp}>{label}</span>
@@ -299,11 +445,12 @@ function Champ({
         value={valeur ?? ''}
         onChange={(e) => onChange?.(e.target.value)}
         disabled={disabled}
-        placeholder={estManquant ? '⚠ Non détecté' : ''}
+        placeholder={manquant ? '⚠ Non détecté' : ''}
         style={{
           ...styles.inputChamp,
-          background: estManquant ? '#fff8e6' : 'transparent',
-          color: estManquant ? '#8a6a1a' : '#1c2320',
+          background: manquant ? '#fff8e6' : 'transparent',
+          color: manquant ? '#8a6a1a' : '#1c2320',
+          border: manquant ? '1px solid #f0d48a' : '1px solid transparent',
         }}
       />
     </div>
@@ -323,25 +470,28 @@ function BlocMontant({
   accent?: boolean;
   disabled?: boolean;
 }) {
+  const manquant = estManquant(valeur);
   return (
     <div
       style={{
         ...styles.blocMontant,
-        borderColor: accent ? '#1f6f54' : '#e2e2e5',
-        background: accent ? '#f3faf7' : '#fafafa',
+        borderColor: manquant ? '#f0d48a' : accent ? '#1f6f54' : '#e2e2e5',
+        background: manquant ? '#fff8e6' : accent ? '#f3faf7' : '#fafafa',
       }}
     >
-      <span style={styles.labelChamp}>{label}</span>
+      <span style={styles.labelChamp}>
+        {label} {manquant && <span style={styles.marqueurManquant}>⚠</span>}
+      </span>
       <input
         type="number"
         step="0.01"
         value={valeur ?? ''}
         onChange={(e) => onChange?.(e.target.value)}
         disabled={disabled}
-        placeholder="Non chargé"
+        placeholder="⚠ Non détecté"
         style={{
           ...styles.inputMontant,
-          color: accent ? '#1f6f54' : styles.montant.color,
+          color: manquant ? '#8a6a1a' : accent ? '#1f6f54' : styles.montant.color,
         }}
       />
     </div>
@@ -403,6 +553,17 @@ const styles: { [key: string]: CSSProperties } = {
     border: '1px solid',
     marginBottom: 12,
   },
+  bandeauStatutGlobal: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 10,
+    padding: '10px 16px',
+    borderRadius: 8,
+    border: '1px solid',
+    marginBottom: 12,
+    fontSize: 14,
+    fontWeight: 600,
+  },
   texteSource: {
     fontSize: 14,
     color: '#3a3f3c',
@@ -423,11 +584,40 @@ const styles: { [key: string]: CSSProperties } = {
     padding: '20px 24px',
     marginBottom: 16,
   },
+  enTeteSection: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 16,
+  },
   titreSection: {
-    margin: '0 0 16px',
+    margin: 0,
     fontSize: 16,
     fontWeight: 700,
     color: '#1c2320',
+  },
+  tagSource: {
+    fontSize: 11,
+    color: '#9a9f9b',
+    fontStyle: 'italic',
+  },
+  legende: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 6,
+    fontSize: 12,
+    color: '#8a6a1a',
+    margin: '-8px 0 12px',
+  },
+  pastilleLegende: {
+    display: 'inline-block',
+    width: 10,
+    height: 10,
+    borderRadius: 2,
+    background: '#fff8e6',
+    border: '1px solid #f0d48a',
   },
   grilleChamps: {
     display: 'grid',
@@ -447,6 +637,11 @@ const styles: { [key: string]: CSSProperties } = {
     textTransform: 'uppercase',
     letterSpacing: '0.03em',
   },
+  marqueurManquant: {
+    color: '#c98a1a',
+    textTransform: 'none',
+    letterSpacing: 0,
+  },
   valeurChamp: {
     fontSize: 15,
     color: '#1c2320',
@@ -461,23 +656,19 @@ const styles: { [key: string]: CSSProperties } = {
     fontSize: 15,
     color: '#1c2320',
     fontWeight: 500,
-    border: '1px solid transparent',
     borderRadius: 6,
     padding: '4px 6px',
     fontFamily: 'inherit',
-    background: 'transparent',
     outline: 'none',
     textAlign: 'center',
   },
   inputCellule: {
     fontSize: 14,
     color: '#1c2320',
-    border: '1px solid transparent',
     borderRadius: 6,
     padding: '4px 6px',
     width: '100%',
     fontFamily: 'inherit',
-    background: 'transparent',
     outline: 'none',
     boxSizing: 'border-box',
   },
@@ -569,6 +760,32 @@ const styles: { [key: string]: CSSProperties } = {
     fontSize: 14,
     color: '#5c4a12',
     marginBottom: 6,
+  },
+  zoneValidation: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 12,
+    padding: '16px 4px 0',
+  },
+  texteValidationInfo: {
+    fontSize: 13,
+    color: '#6f7570',
+  },
+  boutonValider: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: 8,
+    background: '#c8ccc9',
+    color: '#6f7570',
+    padding: '12px 22px',
+    borderRadius: 8,
+    fontSize: 14,
+    fontWeight: 700,
+    border: 'none',
+    cursor: 'not-allowed',
+    whiteSpace: 'nowrap',
   },
 };
 
