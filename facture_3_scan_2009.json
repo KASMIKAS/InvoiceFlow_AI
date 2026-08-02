@@ -1,0 +1,35 @@
+{
+    "nom_fournisseur": "SARL ROULEMENTS & TRANSMISSIONS",
+    "date": "2009-09-17",
+    "numero_facture": "09-1187",
+    "lignes_produits": [
+        {
+            "designation": "Roulement a billes SKF 6208-2RS",
+            "quantite": 8,
+            "prix_unitaire": 14.6
+        },
+        {
+            "designation": "Courroie trapezoidale SPZ 1250",
+            "quantite": 6,
+            "prix_unitaire": 9.85
+        },
+        {
+            "designation": "Graisse lithium EP2 - cartouche 400g",
+            "quantite": 24,
+            "prix_unitaire": 4.2
+        },
+        {
+            "designation": "Joint spi 45x62x8 nitrile",
+            "quantite": 15,
+            "prix_unitaire": 2.95
+        },
+        {
+            "designation": "Port et emballage",
+            "quantite": 1,
+            "prix_unitaire": 18.0
+        }
+    ],
+    "total_HT": 338.95,
+    "total_TTC": 405.38,
+    "avertissements": []
+}

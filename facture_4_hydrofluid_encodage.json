@@ -1,0 +1,32 @@
+{
+    "nom_fournisseur": "HYDROFLUID COMPOSANTS",
+    "date": "2026-05-28",
+    "numero_facture": "HF-2026-1043",
+    "lignes_produits": [
+        {
+            "designation": "Electrovanne 4/3 centre fermé 220 V",
+            "quantite": 3,
+            "prix_unitaire": 187.4
+        },
+        {
+            "designation": "Filtre pression 60 µm avec indicateur",
+            "quantite": 5,
+            "prix_unitaire": 42.9
+        },
+        {
+            "designation": "Flexible hydraulique 1/2\" long. 1,5 m",
+            "quantite": 10,
+            "prix_unitaire": 26.35
+        },
+        {
+            "designation": "Manomètre glycérine 0-250 bar",
+            "quantite": 4,
+            "prix_unitaire": 31.8
+        }
+    ],
+    "total_HT": 1167.4,
+    "total_TTC": 1400.88,
+    "avertissements": [
+        "Caractères inhabituels détectés dans le texte (âII, Ã©, ÃI, etc.) pouvant indiquer un problème d'encodage ou de corruption du texte."
+    ]
+}

@@ -1,0 +1,35 @@
+{
+    "nom_fournisseur": "ATELIER MÉCA-PRÉCISION",
+    "date": "2026-06-12",
+    "numero_facture": "FAC-2026-0342",
+    "lignes_produits": [
+        {
+            "designation": "Vérin hydraulique double effet VDE-80/45 Course 400 mm — joints Viton, tige chromée",
+            "quantite": 4,
+            "prix_unitaire": 486.0
+        },
+        {
+            "designation": "Kit joints d'étanchéité réf. KJ-2214 Compatible pompes série P200",
+            "quantite": 12,
+            "prix_unitaire": 38.5
+        },
+        {
+            "designation": "Usinage flasque acier S355 sur plan n° 6612-B Tolérance ±0,02 mm, traitement anticorrosion",
+            "quantite": 6,
+            "prix_unitaire": 152.0
+        },
+        {
+            "designation": "Contrôle dimensionnel tridimensionnel Rapport de contrôle fourni (norme ISO 2768-f)",
+            "quantite": 1,
+            "prix_unitaire": 290.0
+        },
+        {
+            "designation": "Forfait emballage et transport Livraison site Bourgoin-Jallieu, calage bois",
+            "quantite": 1,
+            "prix_unitaire": 145.0
+        }
+    ],
+    "total_HT": 3753.0,
+    "total_TTC": 4503.6,
+    "avertissements": []
+}

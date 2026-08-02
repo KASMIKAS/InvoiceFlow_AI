@@ -1,0 +1,30 @@
+{
+    "nom_fournisseur": "STUDIO BOTANICA",
+    "date": "2026-06-03",
+    "numero_facture": "2026-087",
+    "lignes_produits": [
+        {
+            "designation": "Tonte et débroussaillage (1 200 m²)",
+            "quantite": 1,
+            "prix_unitaire": 320.0
+        },
+        {
+            "designation": "Taille de haies et évacuation",
+            "quantite": 4,
+            "prix_unitaire": 95.0
+        },
+        {
+            "designation": "Plantation massifs (fourniture incluse)",
+            "quantite": 1,
+            "prix_unitaire": 140.0
+        },
+        {
+            "designation": "Traitement phytosanitaire doux",
+            "quantite": 3,
+            "prix_unitaire": 60.0
+        }
+    ],
+    "total_HT": 1040.0,
+    "total_TTC": 1248.0,
+    "avertissements": []
+}
