@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { CSSProperties, ChangeEvent } from 'react';
 
 interface LigneProduit {
@@ -17,6 +17,12 @@ interface Facture {
   avertissements?: string[];
 }
 
+// URL de l'API FastAPI. En Vite, on peut la surcharger via une variable
+// d'environnement VITE_API_URL (fichier .env) sans toucher au code.
+const API_URL =
+  (import.meta as unknown as { env?: Record<string, string> }).env
+    ?.VITE_API_URL ?? 'http://localhost:8000';
+
 // Un champ est considéré "manquant" s'il est undefined, null, vide, ou NaN
 function estManquant(valeur: unknown): boolean {
   if (valeur === undefined || valeur === null) return true;
@@ -28,34 +34,72 @@ function estManquant(valeur: unknown): boolean {
 function App() {
   const [facture, setFacture] = useState<Facture | null>(null);
   const [nomFichier, setNomFichier] = useState<string>('');
+  const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const [erreurImport, setErreurImport] = useState<string>('');
+  const [chargement, setChargement] = useState<boolean>(false);
 
-  const importerJSON = (event: ChangeEvent<HTMLInputElement>) => {
+  // Libère l'URL objet du PDF quand le composant se démonte
+  useEffect(() => {
+    return () => {
+      if (pdfUrl) URL.revokeObjectURL(pdfUrl);
+    };
+  }, [pdfUrl]);
+
+  const importerPDF = async (event: ChangeEvent<HTMLInputElement>) => {
     const fichier = event.target.files?.[0];
+    event.target.value = ''; // permet de réimporter le même fichier deux fois de suite
 
     if (!fichier) return;
 
-    const lecteur = new FileReader();
+    const estUnPDF =
+      fichier.type === 'application/pdf' ||
+      fichier.name.toLowerCase().endsWith('.pdf');
 
-    lecteur.onload = (e) => {
-      try {
-        const contenu = e.target?.result as string;
-        const donnees = JSON.parse(contenu);
+    if (!estUnPDF) {
+      setErreurImport(`Le fichier "${fichier.name}" n'est pas un PDF.`);
+      return;
+    }
 
-        setFacture(donnees);
-        setNomFichier(fichier.name);
-        setErreurImport('');
-      } catch (erreur) {
-        setErreurImport(
-          `Le fichier "${fichier.name}" n'est pas un JSON valide. Veuillez vérifier le fichier et réessayer.`
+    setChargement(true);
+    setErreurImport('');
+
+    try {
+      const formData = new FormData();
+      formData.append('file', fichier);
+
+      const reponse = await fetch(`${API_URL}/extract-invoice`, {
+        method: 'POST',
+        body: formData,
+      });
+
+      if (!reponse.ok) {
+        const corpsErreur = await reponse.json().catch(() => null);
+        throw new Error(
+          corpsErreur?.detail ?? `Erreur serveur (code ${reponse.status})`
         );
       }
-    };
 
-    lecteur.readAsText(fichier);
+      const donnees: Facture = await reponse.json();
 
-    // permet de réimporter le même fichier deux fois de suite
-    event.target.value = '';
+      // Prévisualisation du PDF source, pour la traçabilité
+      if (pdfUrl) URL.revokeObjectURL(pdfUrl);
+      setPdfUrl(URL.createObjectURL(fichier));
+
+      setFacture(donnees);
+      setNomFichier(fichier.name);
+    } catch (erreur) {
+      const message =
+        erreur instanceof Error
+          ? erreur.message
+          : "Erreur inconnue lors de l'extraction.";
+
+      setErreurImport(
+        `Échec de l'extraction pour "${fichier.name}" : ${message}. ` +
+          `Vérifiez que le serveur d'extraction est démarré et réessayez.`
+      );
+    } finally {
+      setChargement(false);
+    }
   };
 
   const modifierChamp = (champ: keyof Facture, valeur: string) => {
@@ -96,8 +140,6 @@ function App() {
   const lignes = facture?.lignes_produits ?? [];
   const avertissements = facture?.avertissements ?? [];
 
-  // Nombre total de champs à vérifier (infos générales + lignes + montants)
-  // -> utilisé pour donner un statut global immédiatement lisible
   const champsManquantsInfos = estCharge
     ? [facture?.nom_fournisseur, facture?.date, facture?.numero_facture].filter(
         estManquant
@@ -133,12 +175,19 @@ function App() {
             <h1 style={styles.titre}>Consultation de facture</h1>
           </div>
 
-          <label style={styles.boutonImport}>
-            📁 Importer un fichier JSON
+          <label
+            style={{
+              ...styles.boutonImport,
+              opacity: chargement ? 0.6 : 1,
+              cursor: chargement ? 'wait' : 'pointer',
+            }}
+          >
+            {chargement ? '⏳ Extraction en cours…' : '📁 Importer une facture PDF'}
             <input
               type="file"
-              accept=".json,application/json"
-              onChange={importerJSON}
+              accept=".pdf,application/pdf"
+              onChange={importerPDF}
+              disabled={chargement}
               style={{ display: 'none' }}
             />
           </label>
@@ -160,6 +209,16 @@ function App() {
               <> · Facture n° {facture.numero_facture}</>
             )}
           </span>
+          {pdfUrl && (
+            <a
+              href={pdfUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={styles.lienPdf}
+            >
+              📄 Voir le PDF original
+            </a>
+          )}
         </div>
 
         {/* Bandeau statut global — visible en 5 secondes */}
@@ -338,9 +397,11 @@ function App() {
               ) : (
                 <tr>
                   <td style={styles.celluleVide} colSpan={3}>
-                    {estCharge
-                      ? 'Aucune prestation trouvée dans ce document'
-                      : "Le tableau se remplira après l'import du fichier"}
+                    {chargement
+                      ? 'Extraction des prestations en cours…'
+                      : estCharge
+                        ? 'Aucune prestation trouvée dans ce document'
+                        : "Le tableau se remplira après l'import du PDF"}
                   </td>
                 </tr>
               )}
@@ -552,6 +613,7 @@ const styles: { [key: string]: CSSProperties } = {
     borderRadius: 8,
     border: '1px solid',
     marginBottom: 12,
+    flexWrap: 'wrap',
   },
   bandeauStatutGlobal: {
     display: 'flex',
@@ -567,6 +629,13 @@ const styles: { [key: string]: CSSProperties } = {
   texteSource: {
     fontSize: 14,
     color: '#3a3f3c',
+  },
+  lienPdf: {
+    marginLeft: 'auto',
+    fontSize: 13,
+    fontWeight: 600,
+    color: '#1f6f54',
+    textDecoration: 'none',
   },
   bandeauErreur: {
     background: '#fdeceb',

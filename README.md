@@ -1,31 +1,50 @@
-# Pipeline extraction de factures (B1) + Interface web (B2)
+# InvoiceFlow_AI — Extraction automatique de factures
 
-Ce projet permet d'extraire automatiquement les informations d'une facture PDF :
-- extraction du texte depuis un PDF classique ;
-- passage par Mistral OCR si le PDF est un scan non exploitable ;
-- extraction structurée avec un LLM Mistral ;
-- validation du résultat avec Pydantic ;
-- visualisation du JSON généré via une interface web.
+## Objectif
+
+InvoiceFlow_AI permet d'analyser automatiquement une facture PDF et d'afficher les informations extraites dans une interface web simple.
+
+L'utilisateur importe directement un fichier PDF depuis l'interface. Le système extrait les informations importantes de la facture et affiche :
+
+* le fournisseur ;
+* la date ;
+* le numéro de facture ;
+* les lignes produits ;
+* les montants HT et TTC ;
+* les éventuels avertissements nécessitant une vérification humaine.
 
 ---
 
-## Installation 
+# Installation rapide 
 
-### 1. Cloner le projet
+## 1. Cloner le projet
 
 ```bash
 git clone <url-du-repo>
-cd <nom-du-repo>
+cd InvoiceFlow_AI
 ```
 
-### 2. Installer les dépendances Python
+---
+
+## 2. Configuration de l'environnement Python
+
+Créer et activer l'environnement virtuel :
+
+```powershell
+python -m venv .venv
+
+.\.venv\Scripts\activate
+```
+
+Installer les dépendances :
 
 ```bash
-pip install pymupdf mistralai python-dotenv pydantic
+pip install pymupdf mistralai python-dotenv pydantic fastapi "uvicorn[standard]" python-multipart
 ```
 
+---
 
-### 3. Configurer la clé API Mistral
+## 3. Configurer la clé API Mistral
 
 Créer un fichier `.env` à la racine du projet :
 
@@ -35,133 +54,127 @@ MISTRAL_API_KEY=votre_cle_api_mistral
 
 ---
 
-# B1 - Pipeline d'extraction
+# Lancement de l'application
 
-Le pipeline prend un PDF en entrée et produit un JSON structuré.
+L'application est composée de deux parties :
 
-Flux :
-
-```
-PDF
- |
- |-- Extraction texte classique
- |
- |-- Si texte insuffisant → Mistral OCR
- |
- ↓
-Texte extrait
- |
- ↓
-Mistral LLM
- |
- ↓
-JSON validé par Pydantic
- |
- ↓
-Fichier JSON généré
-```
-
-
-## Choisir le PDF à traiter
-
-Avant de lancer le pipeline, modifier la variable `pdf_path` dans `pipeline_ocr_normal.py` avec le chemin du fichier PDF à analyser :
-
-```python
-pdf_path = (
-    r"C:\chemin\vers\votre\facture.pdf"
-)
-```
-
-Lancement :
-
-```bash
-python pipeline_ocr_normal.py
-```
-
-Le script affiche le résultat dans la console et génère un fichier :
-
-```
-facture_xxx.json
-```
-
-contenant :
-
-- nom du fournisseur ;
-- date ;
-- numéro de facture ;
-- lignes produits ;
-- total HT ;
-- total TTC ;
-- avertissements en cas d'information incertaine.
+* une API FastAPI qui réalise l'extraction ;
+* une interface React permettant d'importer et consulter les factures.
 
 ---
 
-# B2 - Interface web
+## 1. Démarrer l'API
 
-L'interface permet de consulter et vérifier les informations extraites depuis le fichier JSON généré par le pipeline B1.
+Depuis la racine du projet :
 
-Fonctionnalités :
-- chargement du fichier JSON d'une facture ;
-- affichage des informations générales ;
-- affichage des lignes produits ;
-- affichage des montants ;
-- affichage des avertissements nécessitant une vérification humaine.
+```bash
+uvicorn api:app --reload --port 8000
+```
+
+L'API est disponible sur :
+
+```
+http://localhost:8000
+```
 
 
 
-Lancement :
-Se placer dans le dossier frontend :
+---
+
+## 2. Démarrer l'interface web
+
+Ouvrir un nouveau terminal :
 
 ```bash
 cd frontend
 ```
 
-Installer les dépendances :
+Installer les dépendances (première utilisation uniquement) :
+
 ```bash
 npm install
 ```
 
 Démarrer l'application :
+
 ```bash
 npm run dev
 ```
 
-Puis ouvrir l'adresse indiquée par Vite dans le navigateur.
-
-## Utilisation
-
-1. Lancer le pipeline B1 afin de générer un fichier JSON de facture.
-2. Ouvrir l'interface web.
-3. Cliquer sur **"Importer un fichier JSON"**.
-4. Sélectionner le fichier `facture_xxx.json` généré par le pipeline.
-
-L'interface affiche ensuite :
-- les informations générales de la facture ;
-- les lignes produits extraites ;
-- les montants HT et TTC ;
-- les avertissements nécessitant une vérification humaine.
----
-
-## Structure simplifiée
+Puis ouvrir l'adresse indiquée par Vite :
 
 ```
-.
-├── pipeline_ocr_normal.py    # Pipeline principal B1
+http://localhost:5173
+```
+
+---
+
+# Utilisation
+
+1. Ouvrir l'interface web.
+2. Cliquer sur **"Importer une facture PDF"**.
+3. Sélectionner un fichier PDF.
+4. Attendre l'extraction automatique.
+5. Vérifier les informations affichées.
+
+Les champs incertains ou non détectés sont signalés afin de permettre une validation humaine.
+
+---
+
+# Fonctionnement général
+
+```
+PDF
+ |
+ ↓
+API FastAPI
+ |
+ ↓
+Pipeline d'extraction
+ |
+ ├── Extraction texte PDF
+ |
+ ├── OCR Mistral si nécessaire
+ |
+ ↓
+Extraction structurée Mistral LLM
+ |
+ ↓
+Validation des données
+ |
+ ↓
+Affichage dans l'interface web
+```
+
+---
+
+# Structure du projet
+
+```
+InvoiceFlow_AI/
+│
+├── api.py                    # API FastAPI
+├── pipeline_ocr_normal.py    # Orchestration du pipeline d'extraction
 ├── extraction_normal.py      # Extraction texte PDF
-├── extraction_ocr.py         # OCR Mistral
-├── llm_extraction.py        # Extraction structurée LLM
-├── models.py                # Schémas Pydantic
-├── *.json                   # Résultats générés
-└── frontend/src/App.tsx          # Interface React/TypeScript B2
+├── extraction_ocr.py         # OCR des documents scannés
+├── llm_extraction.py         # Extraction structurée avec Mistral
+├── models.py                 # Modèles de validation
+├── .env                      # Clé API Mistral
+│
+└── frontend/
+    └── src/
+        └── App.tsx           # Interface React
 ```
 
 ---
 
-## Technologies utilisées
+# Technologies utilisées
 
-- Python
-- Mistral OCR API
-- Mistral LLM API
-- Pydantic
-- PyMuPDF
-- React + TypeScript
+* Python
+* FastAPI
+* Mistral OCR
+* Mistral LLM
+* Pydantic
+* PyMuPDF
+* React + TypeScript
+* Vite

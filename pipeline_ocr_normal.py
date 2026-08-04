@@ -6,10 +6,7 @@ from pathlib import Path
 
 
 def get_text_from_pdf(pdf_path: str) -> str:
-    """
-    Retourne le texte d'un PDF.
-    Utilise extraction classique puis OCR si nécessaire.
-    """
+
 
     # 1. Tentative extraction classique
     text = extract_text_from_pdf(pdf_path)
@@ -29,6 +26,15 @@ def get_text_from_pdf(pdf_path: str) -> str:
 
     return text
 
+
+def process_invoice(pdf_path: str):
+
+
+    texte = get_text_from_pdf(pdf_path)
+
+    invoice = extract_invoice_data(texte)
+
+    return invoice
 
 if __name__ == "__main__":
 
